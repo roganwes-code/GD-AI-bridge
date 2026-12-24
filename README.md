@@ -19,7 +19,7 @@ Supports Geometry Dash 2.2091 on Windows, Geode 6.0.0+.
 
 ## macOS (experimental, not yet tested in the game)
 
-1. In this fork, open **Actions**, pick the latest **Build macOS** run and download `geode-build-macos`.
+1. In this fork, open **Actions**, pick the latest **Build macOS** run and download `geode-build-mac`.
 2. Unzip it and put `ribomdev.gd-ai-bridge.geode` into `geode/mods`.
 3. Get the adapter from this branch (`npx gd-ai-bridge-mcp` is the original, whose offline mode is Windows-only):
    ```bash
