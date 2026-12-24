@@ -17,6 +17,30 @@ Ask Claude, ChatGPT or any other AI to build, inspect or change your level, and 
 
 Supports Geometry Dash 2.2091 on Windows, Geode 6.0.0+.
 
+## macOS (experimental, not yet tested in the game)
+
+1. In this fork, open **Actions**, pick the latest **Build macOS** run and download `geode-build-macos`.
+2. Unzip it and put `ribomdev.gd-ai-bridge.geode` into `geode/mods`.
+3. Get the adapter from this branch (`npx gd-ai-bridge-mcp` is the original, whose offline mode is Windows-only):
+   ```bash
+   git clone -b mac-support https://github.com/roganwes-code/GD-AI-bridge.git ~/GD-AI-bridge
+   cd ~/GD-AI-bridge/mcp && npm install
+   ```
+4. In Claude Desktop, *Settings -> Developer -> Edit Config*, add this server (use your own user name, and the output of `which node`):
+   ```json
+   {
+     "mcpServers": {
+       "geometry-dash": {
+         "command": "/usr/local/bin/node",
+         "args": ["/Users/YOUR_NAME/GD-AI-bridge/mcp/index.js"]
+       }
+     }
+   }
+   ```
+5. Quit Claude Desktop completely and reopen it.
+
+Offline mode edits `~/Library/Application Support/GeometryDash/CCLocalLevels.dat`. Copy that file somewhere safe before using it.
+
 ## What's new in v0.3.0
 
 - **AI chat in the editor** – an *AI* button next to the delete button opens a chat styled like level comments. Write what you want to build or change; the AI connected through MCP picks it up, edits the level live and answers in the chat. The chat is saved per level.

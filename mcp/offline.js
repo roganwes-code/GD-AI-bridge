@@ -3,9 +3,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import os from "node:os";
+import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
-const DEFAULT_SAVE = path.join(process.env.LOCALAPPDATA ?? "", "GeometryDash", "CCLocalLevels.dat");
+const IS_MAC = process.platform === "darwin";
+const SAVE_ROOT = IS_MAC ? path.join(os.homedir(), "Library", "Application Support") : (process.env.LOCALAPPDATA ?? "");
+const DEFAULT_SAVE = path.join(SAVE_ROOT, "GeometryDash", "CCLocalLevels.dat");
+// macOS saves are the XML plist encrypted with AES-256-ECB (PKCS#7 padding).
+const MAC_SAVE_KEY = Buffer.from("ipu9TUv54yv]isFMh5@;t.5w34E2Ry@{", "latin1");
 // GD_SAVE_PATH points the adapter at another file (used for testing on a copy).
 const SAVE_PATH = process.env.GD_SAVE_PATH ?? DEFAULT_SAVE;
 const BACKUPS_KEPT = 5;
@@ -41,6 +47,15 @@ export const REFERENCE = {
 };
 
 export function isGameRunning() {
+  if (IS_MAC) {
+    try {
+      execFileSync("pgrep", ["-x", "Geometry Dash"], { stdio: "ignore" });
+      return true;
+    } catch (e) {
+      // pgrep exits with 1 when nothing matches. On any other failure, assume the game is open.
+      return e.status !== 1;
+    }
+  }
   try {
     const out = execFileSync("tasklist", ["/FI", "IMAGENAME eq GeometryDash.exe", "/NH"], { encoding: "utf8" });
     return out.toLowerCase().includes("geometrydash.exe");
@@ -49,14 +64,25 @@ export function isGameRunning() {
   }
 }
 
-// --- save file encoding: XOR 11 -> url-safe base64 -> gzip -> XML plist ---
+// --- save file encoding ---
+// Windows: XOR 11 -> url-safe base64 -> gzip -> XML plist. macOS: AES-256-ECB -> XML plist.
 
 function decodeSave(buf) {
+  if (IS_MAC) {
+    const d = crypto.createDecipheriv("aes-256-ecb", MAC_SAVE_KEY, null);
+    const xml = Buffer.concat([d.update(buf), d.final()]).toString("utf8").replace(/\0+$/, "");
+    if (!xml.startsWith("<?xml")) throw new Error("Unrecognized macOS save format; nothing was changed");
+    return xml;
+  }
   const text = Buffer.from(buf.map((b) => b ^ 11)).toString("latin1").replace(/\0/g, "");
   return zlib.gunzipSync(Buffer.from(text.replace(/-/g, "+").replace(/_/g, "/"), "base64")).toString("utf8");
 }
 
 function encodeSave(xml) {
+  if (IS_MAC) {
+    const c = crypto.createCipheriv("aes-256-ecb", MAC_SAVE_KEY, null);
+    return Buffer.concat([c.update(Buffer.from(xml, "utf8")), c.final()]);
+  }
   const b64 = zlib.gzipSync(Buffer.from(xml, "utf8")).toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
   return Buffer.from(Buffer.from(b64, "latin1").map((b) => b ^ 11));
 }
@@ -394,7 +420,7 @@ function exportLevel(body) {
   const xml = `<?xml version="1.0"?><plist version="1.0" gjver="2.0">${serializeXml(dict)}</plist>`;
 
   const safeName = lvl.name.replace(/[<>:"/\\|?*]+/g, "_").trim() || "level";
-  const file = body.path ?? path.join(process.env.USERPROFILE ?? ".", "Desktop", `${safeName}.gdlvl`);
+  const file = body.path ?? path.join(os.homedir(), "Desktop", `${safeName}.gdlvl`);
   fs.writeFileSync(file, zlib.gzipSync(Buffer.from(xml, "utf8")).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"));
   return { exported: lvl.name, file, how_to_import: "In Geometry Dash 2.209+: Create -> import the .gdlvl file" };
 }

@@ -146,7 +146,7 @@ tool(
   "gd_export_level",
   "Save the level open in offline mode as a .gdlvl file (default: on the Desktop), which the user can import " +
     "in Geometry Dash 2.209+ even while the game is running. Offline only (game closed).",
-  { path: z.string().optional().describe("Full file path; default Desktop\\<level name>.gdlvl") },
+  { path: z.string().optional().describe("Full file path; default <level name>.gdlvl on the Desktop") },
   (a) => callOffline("POST", "/levels/export", a),
 );
 
